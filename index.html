@@ -48,11 +48,11 @@
 
         /* 玻璃拟态通用面板 */
         .glass-panel {
-            background: rgba(10, 18, 36, 0.84);
+            background: rgba(10, 18, 36, 0.85);
             backdrop-filter: blur(18px);
             -webkit-backdrop-filter: blur(18px);
             border: 1px solid rgba(255, 255, 255, 0.16);
-            box-shadow: 0 10px 32px rgba(0, 0, 0, 0.6);
+            box-shadow: 0 10px 32px rgba(0, 0, 0, 0.62);
         }
 
         /* 触控友好按钮（最小 42px 热区） */
@@ -533,7 +533,7 @@
         .receiver-actions {
             width: 100%;
             display: grid;
-            grid-template-columns: 1fr 1fr;
+            grid-template-columns: 1.25fr 0.75fr;
             gap: 8px;
         }
 
@@ -1122,7 +1122,7 @@
 
                 <div class="music-section">
                     <div class="slider-header">
-                        <span>八音盒曲目</span>
+                        <span>八音盒曲目（分享时自动同步）</span>
                         <button id="btnDrawerPlayPause" class="mini-pill-btn">播放 / 暂停</button>
                     </div>
                     <div class="grid-3">
@@ -1184,11 +1184,11 @@
             </div>
 
             <div class="receiver-actions">
-                <button id="btnReceiverMusic" class="glass-panel touch-btn" style="font-size: 12px; font-weight: 600; gap: 6px; border-color: rgba(251, 191, 36, 0.45);">
+                <button id="btnReceiverMusic" class="glass-panel touch-btn" style="font-size: 12px; font-weight: 600; gap: 5px; border-color: rgba(251, 191, 36, 0.45); padding: 0 8px;">
                     <span id="receiverMusicIcon">🎵</span>
-                    <span id="receiverMusicText">开启八音盒</span>
+                    <span id="receiverMusicText" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">播放《铃儿响叮当》</span>
                 </button>
-                <button id="btnReceiverSnow" class="glass-panel touch-btn" style="font-size: 12px; font-weight: 600; gap: 6px;">
+                <button id="btnReceiverSnow" class="glass-panel touch-btn" style="font-size: 12px; font-weight: 600; gap: 5px; padding: 0 8px;">
                     <span>❄️</span>
                     <span>摇一摇落雪</span>
                 </button>
@@ -1271,12 +1271,22 @@
             <div id="sharePaneLink" class="link-card-box">
                 <div style="display: flex; align-items: center; justify-content: space-between;">
                     <span style="font-size: 12px; font-weight: 700; color: #fef3c7;">✨ 专属动态 3D 圣诞树网址</span>
-                    <span style="font-size: 10px; color: #94a3b8;">完整还原你的装扮与挂件</span>
+                    <span style="font-size: 10px; color: #94a3b8;">同步装扮、挂件与八音盒曲目</span>
+                </div>
+
+                <!-- 绑定背景音乐确认与快捷切换 -->
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 6px 8px;">
+                    <span style="font-size: 11px; color: #fde68a; white-space: nowrap;">🎵 绑定曲目：</span>
+                    <div style="display: flex; gap: 4px; flex: 1; justify-content: flex-end;">
+                        <button type="button" data-sharesong="0" class="share-song-chip mini-pill-btn" style="padding: 3px 7px; font-size: 10px;">铃儿响叮当</button>
+                        <button type="button" data-sharesong="1" class="share-song-chip mini-pill-btn" style="padding: 3px 7px; font-size: 10px;">圣诞快乐</button>
+                        <button type="button" data-sharesong="2" class="share-song-chip mini-pill-btn" style="padding: 3px 7px; font-size: 10px;">平安夜</button>
+                    </div>
                 </div>
 
                 <div class="link-feature-tags">
                     <span class="feature-chip">360° 触控旋转</span>
-                    <span class="feature-chip">八音盒音乐</span>
+                    <span class="feature-chip" id="shareBoundSongBadge">🎵 曲目：《铃儿响叮当》</span>
                     <span class="feature-chip">拆礼盒彩蛋</span>
                     <span class="feature-chip">摇一摇落雪</span>
                 </div>
@@ -1593,6 +1603,7 @@
             const canvas = document.getElementById('treeCanvas');
             const ctx = canvas.getContext('2d');
             const audio = new ChristmasAudioEngine();
+            const SHORT_SONG_NAMES = ['铃儿响叮当', '祝你圣诞快乐', '平安夜'];
 
             const WISH_MESSAGES = [
                 { icon: "🎁", title: "冬日暖心礼盒", text: "愿你在新的一年里，所求皆如愿，所行化坦途，平安喜乐，万事胜意！" },
@@ -2051,7 +2062,6 @@
                 const cleanFrom = cleanPrefixText(document.getElementById('shareFromInput').value, 'from');
                 const cleanMsg = (document.getElementById('shareMsgInput').value || '愿这棵亲手点亮的星光圣诞树，为你带去整个冬天的温暖、惊喜与好运！').trim();
 
-                // 量化坐标为整数以保持 URL 简短易分享
                 const packedOrnaments = customOrnaments.slice(-45).map(function (o) {
                     return [o.type, Math.round(o.x), Math.round(o.y), Math.round(o.z)];
                 });
@@ -2062,6 +2072,8 @@
                     f: state.foliageTheme,
                     s: state.starTheme,
                     l: state.lightMode,
+                    sg: audio.currentSongIndex,
+                    sn: state.snowCount,
                     to: cleanTo,
                     fr: cleanFrom,
                     m: cleanMsg,
@@ -2090,10 +2102,27 @@
                     if (data.s) state.starTheme = data.s;
                     if (data.l) state.lightMode = data.l;
 
+                    // 恢复分享者选定的八音盒曲目索引与降雪密度
+                    if (typeof data.sg === 'number' && data.sg >= 0 && data.sg < audio.SONGS.length) {
+                        audio.currentSongIndex = data.sg;
+                        audio.noteIndex = 0;
+                    }
+                    if (typeof data.sn === 'number' && data.sn >= 0 && data.sn <= 360) {
+                        state.snowCount = data.sn;
+                        const snowSliderEl = document.getElementById('snowSlider');
+                        const snowLabelEl = document.getElementById('snowCountLabel');
+                        if (snowSliderEl) snowSliderEl.value = String(data.sn);
+                        if (snowLabelEl) {
+                            const desc = data.sn === 0 ? '无雪' : data.sn < 90 ? '微雪' : data.sn < 220 ? '适中' : '鹅毛大雪';
+                            snowLabelEl.textContent = desc + ' (' + data.sn + ')';
+                        }
+                    }
+
                     buildChristmasTree();
                     setFoliageTheme(state.foliageTheme);
                     setStarTheme(state.starTheme);
                     setLightMode(state.lightMode);
+                    updateMusicUI();
 
                     if (Array.isArray(data.o)) {
                         customOrnaments = data.o.map(function (item) {
@@ -3215,6 +3244,7 @@
                 const recBtn = document.getElementById('btnReceiverMusic');
                 const recIcon = document.getElementById('receiverMusicIcon');
                 const recText = document.getElementById('receiverMusicText');
+                const currentSongName = SHORT_SONG_NAMES[audio.currentSongIndex] || '铃儿响叮当';
 
                 if (audio.isPlaying) {
                     quickBtn.classList.add('active');
@@ -3223,7 +3253,7 @@
 
                     recBtn.classList.add('active');
                     recIcon.textContent = '🎶';
-                    recText.textContent = '八音盒播放中';
+                    recText.textContent = '播放《' + currentSongName + '》';
                 } else {
                     quickBtn.classList.remove('active');
                     quickIcon.textContent = '🎵';
@@ -3231,15 +3261,28 @@
 
                     recBtn.classList.remove('active');
                     recIcon.textContent = '🎵';
-                    recText.textContent = '开启八音盒';
+                    recText.textContent = '播放《' + currentSongName + '》';
                 }
 
                 document.querySelectorAll('.song-btn').forEach(function (btn, idx) {
                     btn.classList.toggle('active', idx === audio.currentSongIndex);
                 });
+
+                document.querySelectorAll('.share-song-chip').forEach(function (chip, idx) {
+                    const isSelected = idx === audio.currentSongIndex;
+                    chip.style.background = isSelected ? 'linear-gradient(135deg, #f59e0b, #fbbf24)' : 'rgba(255,255,255,0.08)';
+                    chip.style.color = isSelected ? '#0f172a' : '#e2e8f0';
+                    chip.style.fontWeight = isSelected ? '700' : '500';
+                    chip.style.borderColor = isSelected ? '#fde047' : 'rgba(255,255,255,0.14)';
+                });
+
+                const songBadge = document.getElementById('shareBoundSongBadge');
+                if (songBadge) {
+                    songBadge.textContent = '🎵 曲目：《' + currentSongName + '》';
+                }
             }
 
-            function toggleMusicPlay() {
+            function toggleMusicPlayback() {
                 if (audio.isPlaying) {
                     audio.stop();
                 } else {
@@ -3249,15 +3292,10 @@
                 updateMusicUI();
             }
 
-            document.getElementById('btnQuickMusic').addEventListener('click', toggleMusicPlay);
-            document.getElementById('btnDrawerPlayPause').addEventListener('click', toggleMusicPlay);
-            document.getElementById('btnReceiverMusic').addEventListener('click', toggleMusicPlay);
+            document.getElementById('btnQuickMusic').addEventListener('click', toggleMusicPlayback);
+            document.getElementById('btnDrawerPlayPause').addEventListener('click', toggleMusicPlayback);
+            document.getElementById('btnReceiverMusic').addEventListener('click', toggleMusicPlayback);
             document.getElementById('btnReceiverSnow').addEventListener('click', triggerShakeTree);
-
-            document.getElementById('btnBrandTip').addEventListener('click', function () {
-                triggerHaptic(10);
-                showToast('单指旋转视角 · 双指缩放 · 点击树身挂装饰 · 摇一摇下雪');
-            });
 
             document.querySelectorAll('.song-btn').forEach(function (btn) {
                 btn.addEventListener('click', function () {
@@ -3268,46 +3306,70 @@
                     }
                     triggerHaptic(12);
                     updateMusicUI();
+                    refreshShareArtifacts();
                 });
             });
 
-            // 朋友拆礼沉浸模式控制（Receiver Mode）
+            document.querySelectorAll('.share-song-chip').forEach(function (chip) {
+                chip.addEventListener('click', function () {
+                    const idx = parseInt(chip.dataset.sharesong, 10) || 0;
+                    audio.selectSong(idx, onMusicNotePlayed);
+                    if (!audio.isPlaying) {
+                        audio.start(onMusicNotePlayed);
+                    }
+                    triggerHaptic(12);
+                    updateMusicUI();
+                    refreshShareArtifacts();
+                    showToast('已将贺卡背景音乐设为《' + (SHORT_SONG_NAMES[idx] || '') + '》🎵');
+                });
+            });
+
+            document.getElementById('btnBrandTip').addEventListener('click', function () {
+                triggerHaptic(10);
+                showToast('单指拖动旋转树身 · 双指捏合缩放 · 轻点树顶星触发流光 ✨');
+            });
+
+            // 朋友拆礼沉浸模式切换
+            const topBar = document.getElementById('topBar');
+            const bottomControlArea = document.getElementById('bottomControlArea');
+            const receiverOverlay = document.getElementById('receiverOverlay');
+
             function enterReceiverMode(toText, fromText, msgText, isPreview) {
                 state.receiverMode = true;
                 state.isPreviewingReceiver = !!isPreview;
                 setPlacementMode(false);
                 closeDrawer();
 
-                document.getElementById('topBar').classList.add('ui-faded');
-                document.getElementById('bottomControlArea').classList.add('ui-faded');
-
                 document.getElementById('receiverTopBadgeText').textContent = '致 ' + toText + ' 的专属圣诞树';
                 document.getElementById('receiverToLine').textContent = 'To: ' + toText;
                 document.getElementById('receiverMsgLine').textContent = msgText;
                 document.getElementById('receiverFromLine').textContent = 'From: ' + fromText;
-
                 document.getElementById('receiverCreateBtnText').textContent = isPreview
-                    ? '✕ 退出朋友视角预览（返回编辑）'
-                    : '🎄 我也要装扮一棵并分享';
+                    ? '返回继续编辑我的圣诞树'
+                    : '我也要装扮一棵并分享';
 
-                document.getElementById('receiverOverlay').classList.remove('hidden');
-                state.lightWaveProgress = 0;
+                topBar.classList.add('ui-faded');
+                bottomControlArea.classList.add('ui-faded');
+                receiverOverlay.classList.remove('hidden');
+                updateMusicUI();
             }
 
             function exitReceiverMode() {
-                state.receiverMode = false;
                 const wasPreview = state.isPreviewingReceiver;
+                state.receiverMode = false;
                 state.isPreviewingReceiver = false;
+                receiverOverlay.classList.add('hidden');
+                topBar.classList.remove('ui-faded');
+                bottomControlArea.classList.remove('ui-faded');
 
-                document.getElementById('receiverOverlay').classList.add('hidden');
-                document.getElementById('topBar').classList.remove('ui-faded');
-                document.getElementById('bottomControlArea').classList.remove('ui-faded');
-                openDrawer('theme', '🎨 自定义装扮');
-
-                if (wasPreview) {
-                    openShareStudio();
-                } else {
-                    showToast('已切换为装扮模式，快来定制你的专属圣诞树吧 🎄');
+                if (!wasPreview) {
+                    try {
+                        if (window.history && window.history.replaceState) {
+                            window.history.replaceState({}, document.title, window.location.pathname);
+                        }
+                    } catch (e) {}
+                    openDrawer('theme', '🎨 自定义装扮');
+                    showToast('已切换到自由装扮模式，快打造你的专属圣诞树吧 🎄');
                 }
             }
 
@@ -3373,6 +3435,7 @@
             function openShareStudio() {
                 setPlacementMode(false);
                 closeDrawer();
+                updateMusicUI();
                 shareModal.classList.remove('hidden');
                 triggerHaptic(18);
                 audio.playStarMagic();
@@ -3805,7 +3868,7 @@
                 pCtx.save();
                 pCtx.textAlign = 'center';
                 pCtx.fillStyle = pal.accent;
-                pCtx.font = '500 26px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+                pCtx.font = '500 24px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
                 pCtx.fillText('🎄 亲手装扮的专属星愿圣诞树 · 愿你岁岁常欢愉 🎄', W * 0.5, 1812);
                 pCtx.restore();
 
@@ -3815,15 +3878,12 @@
 
             document.querySelectorAll('.poster-style-btn').forEach(function (btn) {
                 btn.addEventListener('click', function () {
-                    document.querySelectorAll('.poster-style-btn').forEach(function (b) { b.classList.remove('active'); });
-                    btn.classList.add('active');
-                    state.posterStyle = btn.dataset.pstyle || 'gilded';
+                    state.posterStyle = btn.dataset.pstyle;
+                    document.querySelectorAll('.poster-style-btn').forEach(function (b) {
+                        b.classList.toggle('active', b.dataset.pstyle === state.posterStyle);
+                    });
                     triggerHaptic(12);
-                    try {
-                        generateBlessingPoster();
-                    } catch (err) {
-                        console.error(err);
-                    }
+                    try { generateBlessingPoster(); } catch (e) {}
                 });
             });
 
@@ -3876,6 +3936,7 @@
                     const loadedFromCardUrl = tryLoadCardFromUrl();
                     if (!loadedFromCardUrl) {
                         buildChristmasTree();
+                        updateMusicUI();
                     }
                     initAtmosphere();
                     requestAnimationFrame(animate);
