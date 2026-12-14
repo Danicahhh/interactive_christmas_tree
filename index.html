@@ -6,6 +6,25 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>星愿冬夜 · 3D 交互圣诞树</title>
+    <meta name="description" content="亲手装扮一棵会发光的 3D 圣诞树，挂上彩球与铃铛，配上八音盒音乐，生成专属贺卡链接分享给 TA。">
+
+    <!-- 网站图标（🎄 emoji，无需额外图片文件） -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+
+    <!-- 分享链接预览（Open Graph / Twitter Card） -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="星愿冬夜">
+    <meta property="og:title" content="星愿冬夜 · 3D 交互圣诞树">
+    <meta property="og:description" content="有人为你点亮了一棵专属圣诞树 🎄 快来收下这份冬日祝福吧！">
+    <meta property="og:url" content="https://danicahhh.github.io/interactive_christmas_tree/">
+    <meta property="og:image" content="https://danicahhh.github.io/interactive_christmas_tree/og-image.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:locale" content="zh_CN">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="星愿冬夜 · 3D 交互圣诞树">
+    <meta name="twitter:description" content="有人为你点亮了一棵专属圣诞树 🎄 快来收下这份冬日祝福吧！">
+    <meta name="twitter:image" content="https://danicahhh.github.io/interactive_christmas_tree/og-image.jpg">
     <style>
         /* ==========================================================================
            1. 基础重置与移动端全屏自适应样式（零外部依赖，首帧秒开）
@@ -2125,7 +2144,8 @@
                     updateMusicUI();
 
                     if (Array.isArray(data.o)) {
-                        customOrnaments = data.o.map(function (item) {
+                        // 防止被篡改的链接塞入过多挂件导致卡顿（与生成端上限 45 保持一致）
+                        customOrnaments = data.o.slice(0, 45).filter(Array.isArray).map(function (item) {
                             return {
                                 type: item[0] || 'bauble_red',
                                 x: Number(item[1]) || 0,
@@ -2139,9 +2159,11 @@
                         document.getElementById('customCount').textContent = String(customOrnaments.length);
                     }
 
-                    const toText = cleanPrefixText(data.to, 'to');
-                    const fromText = cleanPrefixText(data.fr, 'from');
-                    const msgText = (data.m || '愿这棵亲手点亮的星光圣诞树，为你带去整个冬天的温暖、惊喜与好运！').trim();
+                    // 与输入框 maxlength 保持一致，防止超长文字撑破贺卡排版（按字符截断，兼容 emoji）
+                    const clip = function (s, n) { return Array.from(String(s)).slice(0, n).join(''); };
+                    const toText = clip(cleanPrefixText(data.to, 'to'), 16);
+                    const fromText = clip(cleanPrefixText(data.fr, 'from'), 16);
+                    const msgText = clip(String(data.m || '愿这棵亲手点亮的星光圣诞树，为你带去整个冬天的温暖、惊喜与好运！').trim(), 68);
 
                     document.getElementById('shareToInput').value = toText;
                     document.getElementById('shareFromInput').value = fromText;
