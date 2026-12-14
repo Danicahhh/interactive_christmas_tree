@@ -547,6 +547,57 @@
             border-radius: 20px;
             text-align: left;
             border-color: rgba(253, 224, 71, 0.42);
+            cursor: pointer;
+            transition: padding 0.25s ease, border-radius 0.25s ease;
+        }
+
+        /* 祝福卡顶部行：To + 收起/展开指示 */
+        .receiver-card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 5px;
+        }
+
+        .receiver-toggle-hint {
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            font-size: 11px;
+            color: #94a3b8;
+            white-space: nowrap;
+        }
+
+        .receiver-toggle-hint .chev {
+            display: inline-block;
+            transition: transform 0.25s ease;
+        }
+
+        /* 收起状态：只保留一行，把屏幕让给圣诞树 */
+        .receiver-card-box.collapsed {
+            padding: 9px 16px;
+            border-radius: 999px;
+        }
+
+        .receiver-card-box.collapsed .receiver-card-head {
+            margin-bottom: 0;
+        }
+
+        .receiver-card-box.collapsed .receiver-card-body {
+            display: none;
+        }
+
+        .receiver-card-box.collapsed .receiver-toggle-hint .chev {
+            transform: rotate(180deg);
+        }
+
+        #receiverToLine {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
         .receiver-actions {
@@ -1189,16 +1240,21 @@
         </div>
 
         <div class="receiver-footer">
-            <div class="glass-panel receiver-card-box">
-                <div id="receiverToLine" style="font-size: 13px; font-weight: 700; color: #fcd34d; margin-bottom: 5px;">
-                    To: 最特别的你 ✨
+            <div id="receiverCard" class="glass-panel receiver-card-box" role="button" tabindex="0" aria-expanded="true" aria-label="展开或收起祝福卡片">
+                <div class="receiver-card-head">
+                    <div id="receiverToLine" style="font-size: 13px; font-weight: 700; color: #fcd34d;">
+                        To: 最特别的你 ✨
+                    </div>
+                    <span class="receiver-toggle-hint"><span id="receiverToggleText">收起</span><span class="chev">⌄</span></span>
                 </div>
+                <div class="receiver-card-body">
                 <p id="receiverMsgLine" style="font-size: 14px; color: #fffbeb; line-height: 1.55; margin: 0 0 8px 0;">
                     愿这棵亲手点亮的星光圣诞树，为你带去整个冬天的温暖、惊喜与好运！
                 </p>
                 <div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #94a3b8; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 6px;">
                     <span>👆 拖动旋转 · 轻点礼盒拆祝福</span>
                     <span id="receiverFromLine" style="color: #fde68a; font-weight: 600;">From: 你的圣诞老人 🎅</span>
+                </div>
                 </div>
             </div>
 
@@ -1755,14 +1811,69 @@
                 canvas.width = Math.round(w * dpr);
                 canvas.height = Math.round(h * dpr);
                 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                computeTargetLayout();
             }
 
-            function getBaseViewportScale() {
+            function getRawViewportScale() {
                 const isPortrait = state.height > state.width;
                 if (isPortrait) {
                     return Math.min(state.width / 390, state.height / 760) * 0.90;
                 }
                 return Math.min(state.width / 800, state.height / 680) * 1.05;
+            }
+
+            function getBaseViewportScale() {
+                return getRawViewportScale() * layout.scaleMul;
+            }
+
+            function getDefaultCenterY() {
+                return state.height * (state.height > state.width ? 0.42 : 0.48);
+            }
+
+            function getViewCenterY() {
+                return layout.centerY === null ? getDefaultCenterY() : layout.centerY;
+            }
+
+            /**
+             * 自适应布局：朋友拆礼模式下，把整棵树（含树顶星）缩放并居中到
+             * 顶部标题与底部祝福卡之间的空白区域，避免被文字和按钮遮挡。
+             * 当前值在 animate() 中平滑过渡到目标值。
+             */
+            const layout = { centerY: null, scaleMul: 1, targetCenterY: null, targetScaleMul: 1 };
+            const TREE_MODEL_TOP = -272;   // 树顶星（含光晕）顶部
+            const TREE_MODEL_BOTTOM = 232; // 树底光池底部
+
+            function computeTargetLayout() {
+                layout.targetCenterY = getDefaultCenterY();
+                layout.targetScaleMul = 1;
+
+                const overlay = document.getElementById('receiverOverlay');
+                if (state.receiverMode && overlay && !overlay.classList.contains('hidden')) {
+                    const headerEl = overlay.querySelector('.receiver-header');
+                    const footerEl = overlay.querySelector('.receiver-footer');
+                    if (headerEl && footerEl) {
+                        const top = headerEl.getBoundingClientRect().bottom + 6;
+                        const bottom = footerEl.getBoundingClientRect().top - 6;
+                        const avail = Math.max(bottom - top, 120);
+
+                        const modelSpan = TREE_MODEL_BOTTOM - TREE_MODEL_TOP;
+                        const pxPerUnit = (720 * getRawViewportScale()) / 640; // zoom = 1 时的近似投影比例
+                        const mul = Math.max(0.5, Math.min(1, avail / (modelSpan * pxPerUnit)));
+                        const modelMid = (TREE_MODEL_TOP + TREE_MODEL_BOTTOM) / 2;
+
+                        layout.targetScaleMul = mul;
+                        layout.targetCenterY = top + avail / 2 - modelMid * pxPerUnit * mul;
+                    }
+                }
+
+                if (layout.centerY === null) {
+                    layout.centerY = layout.targetCenterY;
+                    layout.scaleMul = layout.targetScaleMul;
+                }
+            }
+
+            function scheduleLayoutUpdate() {
+                requestAnimationFrame(computeTargetLayout);
             }
 
             function project3D(x, y, z, rotY, pitchX, shakeOffsetX) {
@@ -1787,7 +1898,7 @@
                 const scale = fov / Math.max(depth, 120);
 
                 const centerX = state.width * 0.5;
-                const centerY = state.height * (state.height > state.width ? 0.42 : 0.48);
+                const centerY = getViewCenterY();
 
                 return {
                     x: centerX + rx * scale,
@@ -2558,6 +2669,11 @@
                     state.zoom += (state.targetZoom - state.zoom) * 0.14;
                     state.pitchX += (state.targetPitchX - state.pitchX) * 0.14;
 
+                    if (layout.targetCenterY !== null) {
+                        layout.centerY += (layout.targetCenterY - layout.centerY) * 0.12;
+                        layout.scaleMul += (layout.targetScaleMul - layout.scaleMul) * 0.12;
+                    }
+
                     if (!state.isDragging && !state.isPinching) {
                         if (state.autoRotate) {
                             state.rotationY += 0.0045;
@@ -2814,7 +2930,7 @@
 
             function tryPlaceOrnamentAtScreen(clientX, clientY) {
                 const centerX = state.width * 0.5;
-                const centerY = state.height * (state.height > state.width ? 0.42 : 0.48);
+                const centerY = getViewCenterY();
                 const baseScale = getBaseViewportScale();
                 const fov = 720 * baseScale;
                 const cameraZ = 640 / state.zoom;
@@ -2937,6 +3053,7 @@
                 const dx = e.clientX - state.lastPointerX;
                 const dy = e.clientY - state.lastPointerY;
                 state.totalMoveDist += Math.hypot(dx, dy);
+                maybeAutoCollapseReceiverCard();
 
                 state.rotationVelocity = dx * 0.0075;
                 state.rotationY += state.rotationVelocity;
@@ -2988,6 +3105,7 @@
                     const dx = cx - state.lastPointerX;
                     const dy = cy - state.lastPointerY;
                     state.totalMoveDist += Math.hypot(dx, dy);
+                    maybeAutoCollapseReceiverCard();
 
                     state.rotationVelocity = dx * 0.0085;
                     state.rotationY += state.rotationVelocity;
@@ -3373,8 +3491,42 @@
                 topBar.classList.add('ui-faded');
                 bottomControlArea.classList.add('ui-faded');
                 receiverOverlay.classList.remove('hidden');
+                receiverAutoCollapsed = false;
+                setReceiverCardCollapsed(false);
                 updateMusicUI();
             }
+
+            /* 祝福卡收起 / 展开：点击卡片切换；朋友第一次拖动圣诞树时自动收起 */
+            const receiverCard = document.getElementById('receiverCard');
+            let receiverAutoCollapsed = false;
+
+            function setReceiverCardCollapsed(collapsed) {
+                receiverCard.classList.toggle('collapsed', collapsed);
+                receiverCard.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+                document.getElementById('receiverToggleText').textContent = collapsed ? '展开祝福' : '收起';
+                scheduleLayoutUpdate();
+            }
+
+            function maybeAutoCollapseReceiverCard() {
+                if (!state.receiverMode || receiverAutoCollapsed || state.totalMoveDist < 24) return;
+                receiverAutoCollapsed = true;
+                if (!receiverCard.classList.contains('collapsed')) {
+                    setReceiverCardCollapsed(true);
+                }
+            }
+
+            receiverCard.addEventListener('click', function () {
+                triggerHaptic(8);
+                receiverAutoCollapsed = true;
+                setReceiverCardCollapsed(!receiverCard.classList.contains('collapsed'));
+            });
+
+            receiverCard.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    receiverCard.click();
+                }
+            });
 
             function exitReceiverMode() {
                 const wasPreview = state.isPreviewingReceiver;
@@ -3383,6 +3535,7 @@
                 receiverOverlay.classList.add('hidden');
                 topBar.classList.remove('ui-faded');
                 bottomControlArea.classList.remove('ui-faded');
+                scheduleLayoutUpdate();
 
                 if (!wasPreview) {
                     try {
@@ -3649,7 +3802,7 @@
                 renderQueue.sort((a, b) => b.z - a.z);
 
                 const centerX = state.width * 0.5;
-                const centerY = state.height * (state.height > state.width ? 0.42 : 0.48);
+                const centerY = getViewCenterY();
                 const baseScale = getBaseViewportScale() * state.zoom;
                 const srcSpanW = 390 * baseScale;
                 const srcSpanH = 490 * baseScale;
